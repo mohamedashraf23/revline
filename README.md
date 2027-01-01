@@ -60,11 +60,33 @@ The database is created, migrated and seeded on first boot. Seeding builds 859 S
 vehicle reference in about a second. **To reset it**, stop the API and delete `backend/revline.db*`
 — it will rebuild identically, because the generator is deterministic.
 
-A demo account is seeded with a two-car garage:
+## Accounts
 
-```
-demo@revline.dev / revline-demo-2026
-```
+[Better Auth](https://better-auth.com) runs inside this app at `/api/auth` and owns accounts,
+passwords, sessions, profiles and the admin role, in its own SQLite file (`auth.db`, created on
+first boot). The Python API holds no credentials: the browser exchanges its httpOnly session cookie
+for a five-minute JWT at `/api/auth/token`, and the API verifies it against `/api/auth/jwks`.
+
+Copy `.env.example` to `.env.local` and set `BETTER_AUTH_SECRET`. Until `SMTP_URL` is set,
+activation and reset links are printed to the `npm run dev` console. `.env.example` shows the Gmail
+settings; `npm run auth:test-email -- you@example.com` checks them.
+
+- Registration takes first name, last name, email, mobile phone, password and an optional picture.
+  The activation link lasts 24 hours; signing in before using it sends another.
+- `/account/profile` edits the profile through `authClient.updateUser` (address, city, country, birthdate and the
+  registration fields). The email address cannot be changed.
+- Google sign-up: in the [Google Cloud console](https://console.cloud.google.com/auth/clients) create
+  an OAuth client of type *Web application* with the redirect URI
+  `http://localhost:3000/api/auth/callback/google`, then put its id and secret in `.env.local` as
+  `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` and restart. The button appears once both are set.
+  Google verifies the email, so there is no activation step. It gives no phone number, so the
+  profile page asks for one.
+- Facebook sign-in is configured the same way on the server but has no button yet.
+- Admins manage users with `authClient.admin.*`. To make the first one, register, then run
+  `npm run auth:make-admin -- you@example.com`. The role applies from the next token, within five
+  minutes.
+- Admins get an Admin link in the header, leading to `/admin`: sales, products, orders, categories,
+  tags, stores, customers and promotions.
 
 ## The vehicle data
 
@@ -161,8 +183,8 @@ there is no hydration mismatch and no network request.
 | GET | `/api/vehicles/options` | years + marques + model count (ETagged) |
 | GET | `/api/vehicles/makes/{slug}/models` | models, optionally narrowed by year |
 | GET | `/api/vehicles/search` | type-ahead across all 1,165 road models |
-| POST | `/api/auth/register` · `/login` | JWT; claims the guest cart |
-| GET | `/api/auth/me` · `/me/orders` | account + order history |
+| GET | `/api/account` · `/api/account/orders` | account + order history |
+| POST | `/api/account/cart` | the account's cart; merges a guest cart into it |
 | GET/POST | `/api/garage` | saved vehicles (account or guest cart) |
 | DELETE | `/api/garage/{id}` | remove a saved vehicle |
 | POST | `/api/carts` | create a cart |
@@ -257,13 +279,10 @@ production. `render_as_batch` is on because SQLite cannot `ALTER` most things in
 
 ## Security notes
 
-- **Passwords** use stdlib `hashlib.scrypt` (N=2^15, per-user salt), so `pip install` needs no
-  compiler on any platform. Cost parameters are stored in the hash string, so they can be raised
-  later without invalidating existing rows.
-- **Login** runs a scrypt pass even for unknown addresses, so response time does not reveal which
-  emails are registered, and returns one message for both failure modes.
-- **Carts and orders** that belong to an account are refused to anyone else. Guest orders stay
-  reachable by number, because the confirmation page has no token.
+- **Passwords** are hashed by Better Auth. Registration and password reset answer the same way
+  whether or not an address is registered.
+- **Orders** open by their opaque id, which is what confirmation links carry. The sequential order
+  number works only for the customer who placed the order, or an admin.
 - **Rate limiting** is in-process and per-worker — fine for one node, but put Redis behind it or
   limit at the edge before running several.
 - **SQLite foreign keys** are enabled explicitly (`PRAGMA foreign_keys=ON`); SQLite ships with
@@ -303,5 +322,4 @@ Also still stubbed or simplified:
 - **Product data is generated.** Names, prices, stock and reviews are plausible, not real.
 - **Stock is a single integer** decremented at checkout under `SELECT … FOR UPDATE`, which SQLite
   honours only at the file-lock level. Move to Postgres before real concurrency.
-- **No email** is sent; the confirmation page is the only receipt.
-- **No password reset**, no email verification, no refresh tokens — the JWT is the whole session.
+- **Email needs SMTP settings** in both apps before anything is really sent.

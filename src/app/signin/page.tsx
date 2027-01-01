@@ -1,6 +1,8 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { SignInForm } from "@/components/SignInForm";
+import { auth } from "@/lib/auth/server";
 
 export const metadata = {
   title: "Sign in — Revline",
@@ -11,7 +13,11 @@ export const metadata = {
  * The form reads ?next= and ?mode= with useSearchParams(), which opts the
  * subtree out of prerendering — so it needs a Suspense boundary here.
  */
-export default function SignInPage() {
+export default async function SignInPage() {
+  // Read the configuration per request, not once at build time.
+  await connection();
+  const googleEnabled = Boolean(auth.options.socialProviders.google);
+
   return (
     <Suspense
       fallback={
@@ -21,7 +27,7 @@ export default function SignInPage() {
         </div>
       }
     >
-      <SignInForm />
+      <SignInForm googleEnabled={googleEnabled} />
     </Suspense>
   );
 }

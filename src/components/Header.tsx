@@ -63,9 +63,14 @@ export function Header() {
           <Link href="/shop?badge=Sale" className={navClass(false)}>
             Deals
           </Link>
-          <Link href="/account" className={navClass(pathname.startsWith("/account"))}>
+          <Link href="/account" className={navClass(pathname === "/account")}>
             Garage
           </Link>
+          {user?.role === "admin" && (
+            <Link href="/admin" className={navClass(pathname.startsWith("/admin"))}>
+              Admin
+            </Link>
+          )}
         </nav>
       </div>
 
@@ -118,7 +123,7 @@ export function Header() {
 
         {user ? (
           <div className="account-links">
-            <Link href="/account" className="signin">
+            <Link href="/account/profile" className="signin">
               {user.full_name.split(" ")[0]}
             </Link>
             <button type="button" className="signout" onClick={signOut}>

@@ -10,13 +10,13 @@ export const metadata = { title: "Order confirmed — Revline" };
 export default async function ConfirmationPage({
   params,
 }: {
-  params: Promise<{ orderNumber: string }>;
+  params: Promise<{ orderId: string }>;
 }) {
-  const { orderNumber } = await params;
+  const { orderId } = await params;
 
   let order;
   try {
-    order = await getOrder(orderNumber);
+    order = await getOrder(orderId);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
@@ -63,7 +63,11 @@ export default async function ConfirmationPage({
         </div>
         <div className="summary-row" style={{ marginBottom: 0 }}>
           <div>Paid with</div>
-          <div>•••• {order.card_last4}</div>
+          <div>
+            {order.payment_method === "cash_on_delivery"
+              ? "Cash on delivery"
+              : `•••• ${order.card_last4}`}
+          </div>
         </div>
       </div>
 

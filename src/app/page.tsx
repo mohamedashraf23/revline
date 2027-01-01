@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { categoryIcon } from "@/components/icons";
@@ -41,7 +42,14 @@ export default async function HomePage() {
           <VehicleFinder options={vehicleOptions} />
         </div>
         <div className="hero__art">
-          <div className="photo-note">hero photo — car on lift in garage</div>
+          <Image
+            src="/images/garage.jpg"
+            alt="Mechanics working under a red car raised on a lift"
+            fill
+            priority
+            sizes="(max-width: 900px) 100vw, 50vw"
+            className="part-photo"
+          />
         </div>
       </section>
 

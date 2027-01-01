@@ -1,5 +1,5 @@
+import { getAccessToken } from "./auth/token";
 import type {
-  AuthToken,
   Cart,
   Category,
   GarageVehicle,
@@ -11,7 +11,6 @@ import type {
   ProductList,
   ProductQuery,
   ShippingAddress,
-  User,
   VehicleModel,
   VehicleOptions,
 } from "./types";
@@ -49,43 +48,19 @@ function buildUrl(path: string, query?: Query): string {
   return url.toString();
 }
 
-/**
- * The browser keeps its token in localStorage. Server components never have one
- * — they read what the cart cookie exposes, which is public-by-id anyway.
- */
-const TOKEN_KEY = "revline.token";
-
-export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setToken(token: string | null) {
-  if (typeof window === "undefined") return;
-  try {
-    if (token) window.localStorage.setItem(TOKEN_KEY, token);
-    else window.localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* private mode — the session just will not persist across reloads */
-  }
-}
-
-async function request<T>(
+export async function request<T>(
   path: string,
   options: RequestInit & { query?: Query; auth?: boolean } = {},
 ): Promise<T> {
   const { query, auth = true, ...init } = options;
 
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    // The browser sets its own multipart boundary for FormData.
+    ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     ...((init.headers as Record<string, string>) ?? {}),
   };
   if (auth) {
-    const token = getToken();
+    const token = await getAccessToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
@@ -170,21 +145,19 @@ export const addGarageVehicle = (
 export const removeGarageVehicle = (id: number, cartId?: string) =>
   request<void>(`/api/garage/${id}`, { method: "DELETE", query: { cart_id: cartId } });
 
-/* ------------------------------------------------------------------- auth */
+/* ---------------------------------------------------------------- account */
 
-export const register = (payload: {
-  email: string;
-  password: string;
-  full_name: string;
-  cart_id?: string;
-}) => request<AuthToken>("/api/auth/register", { method: "POST", body: JSON.stringify(payload) });
+export const getMyOrders = () => request<OrderSummary[]>("/api/account/orders");
 
-export const login = (payload: { email: string; password: string; cart_id?: string }) =>
-  request<AuthToken>("/api/auth/login", { method: "POST", body: JSON.stringify(payload) });
-
-export const getMe = () => request<User>("/api/auth/me");
-
-export const getMyOrders = () => request<OrderSummary[]>("/api/auth/me/orders");
+/**
+ * The signed-in shopper's cart. A guest cart passed along is merged into it,
+ * together with the vehicles saved against it.
+ */
+export const claimCart = (guestCartId?: string) =>
+  request<Cart>("/api/account/cart", {
+    method: "POST",
+    body: JSON.stringify({ guest_cart_id: guestCartId ?? null }),
+  });
 
 /* ------------------------------------------------------------------- cart */
 
@@ -231,8 +204,9 @@ export const placeOrder = (payload: {
   payment: PaymentDetails;
 }) => request<Order>("/api/orders", { method: "POST", body: JSON.stringify(payload) });
 
-export const getOrder = (orderNumber: number | string) =>
-  request<Order>(`/api/orders/${orderNumber}`);
+/** By opaque id: order numbers are sequential, so the API does not serve them to guests. */
+export const getOrder = (orderId: string) =>
+  request<Order>(`/api/orders/${encodeURIComponent(orderId)}`);
 
 /* ---------------------------------------------------------------- helpers */
 

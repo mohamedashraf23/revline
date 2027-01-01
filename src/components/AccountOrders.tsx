@@ -73,7 +73,7 @@ export function AccountOrders() {
             {orders.map((order) => (
               <tr key={order.order_number}>
                 <td>
-                  <Link href={`/order/${order.order_number}`}>#{order.order_number}</Link>
+                  <Link href={`/order/${order.id}`}>#{order.order_number}</Link>
                 </td>
                 <td>{new Date(order.created_at).toLocaleDateString()}</td>
                 <td>{order.vehicle_label ?? "—"}</td>

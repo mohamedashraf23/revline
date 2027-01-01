@@ -1,79 +1,96 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo } from "react";
 
-import * as api from "@/lib/api";
+import { authClient } from "@/lib/auth/client";
+import { setTokenOwner } from "@/lib/auth/token";
 import type { User } from "@/lib/types";
+
+export interface SignUpDetails {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  password: string;
+  /** Optional picture, already shrunk to a small data URL. */
+  image?: string;
+}
 
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
-  /** Bumped on every sign-in/out so the cart can re-fetch under the new identity. */
-  authVersion: number;
-  signIn: (email: string, password: string, cartId?: string) => Promise<void>;
-  signUp: (
-    payload: { email: string; password: string; full_name: string },
-    cartId?: string,
-  ) => Promise<void>;
-  signOut: () => void;
+  signIn: (email: string, password: string) => Promise<void>;
+  /** Creates the account. It cannot sign in until the emailed link is opened. */
+  signUp: (details: SignUpDetails) => Promise<void>;
+  /** Leaves for Google, which signs in or creates the account, then returns. */
+  signInWithGoogle: (next: string) => Promise<void>;
+  signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-/**
- * Holds the JWT and the signed-in shopper.
- *
- * Wraps CartProvider rather than sitting beside it: signing in hands the guest
- * cart to the new account server-side, so the cart has to reload afterwards and
- * needs a signal that identity changed.
- */
+/** Better Auth reports failures as a value; the forms want an exception. */
+function unwrap({ error }: { error: { message?: string } | null }) {
+  if (error) throw new Error(error.message ?? "Something went wrong");
+}
+
+/** Exposes the Better Auth session in the shape the storefront uses. */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [authVersion, setAuthVersion] = useState(0);
+  const { data, isPending } = authClient.useSession();
+  const account = data?.user;
 
-  // Resume an existing session. A rejected token is simply dropped.
-  useEffect(() => {
-    if (!api.getToken()) {
-      setLoading(false);
-      return;
-    }
-    api
-      .getMe()
-      .then(setUser)
-      .catch(() => api.setToken(null))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const signIn = useCallback(async (email: string, password: string, cartId?: string) => {
-    const token = await api.login({ email, password, cart_id: cartId });
-    api.setToken(token.access_token);
-    setUser(token.user);
-    setAuthVersion((v) => v + 1);
-  }, []);
-
-  const signUp = useCallback(
-    async (
-      payload: { email: string; password: string; full_name: string },
-      cartId?: string,
-    ) => {
-      const token = await api.register({ ...payload, cart_id: cartId });
-      api.setToken(token.access_token);
-      setUser(token.user);
-      setAuthVersion((v) => v + 1);
-    },
-    [],
+  const user = useMemo<User | null>(
+    () =>
+      account
+        ? {
+            id: account.id,
+            email: account.email,
+            full_name: account.name,
+            role: account.role ?? "user",
+            image: account.image ?? null,
+          }
+        : null,
+    [account],
   );
 
-  const signOut = useCallback(() => {
-    api.setToken(null);
-    setUser(null);
-    setAuthVersion((v) => v + 1);
+  // During render, not in an effect: child effects run first, and CartProvider
+  // calls the API as soon as it sees a user. Repeat calls are no-ops.
+  if (typeof window !== "undefined") setTokenOwner(user?.id ?? null);
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    const result = await authClient.signIn.email({ email, password });
+    if (result.error?.code === "EMAIL_NOT_VERIFIED") {
+      throw new Error("Activate your account first. We just emailed you a new link.");
+    }
+    unwrap(result);
+  }, []);
+
+  const signUp = useCallback(async (details: SignUpDetails) => {
+    unwrap(
+      await authClient.signUp.email({
+        ...details,
+        name: `${details.firstName} ${details.lastName}`,
+      }),
+    );
+  }, []);
+
+  const signInWithGoogle = useCallback(async (next: string) => {
+    unwrap(
+      await authClient.signIn.social({
+        provider: "google",
+        callbackURL: next,
+        errorCallbackURL: `/signin?via=google&next=${encodeURIComponent(next)}`,
+      }),
+    );
+  }, []);
+
+  const signOut = useCallback(async () => {
+    unwrap(await authClient.signOut());
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, authVersion, signIn, signUp, signOut }),
-    [user, loading, authVersion, signIn, signUp, signOut],
+    () => ({ user, loading: isPending, signIn, signUp, signInWithGoogle, signOut }),
+    [user, isPending, signIn, signUp, signInWithGoogle, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

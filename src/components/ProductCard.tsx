@@ -4,7 +4,7 @@ import { money } from "@/lib/api";
 import type { ProductSummary } from "@/lib/types";
 
 import { FitBadge } from "./FitBadge";
-import { PartArt } from "./PartArt";
+import { PartImage } from "./PartImage";
 import { Stars } from "./Stars";
 
 type Size = "default" | "sm" | "xs";
@@ -29,7 +29,13 @@ export function ProductCard({
   return (
     <Link href={`/product/${product.slug}`} className="product-card">
       <div className={ART_CLASS[size]}>
-        <PartArt sku={product.sku} category={product.category} className="product-card__svg" />
+        <PartImage
+          src={product.image}
+          name={product.name}
+          sku={product.sku}
+          category={product.category}
+          className="product-card__svg"
+        />
         {product.badge && <div className="badge">{product.badge}</div>}
         {!product.in_stock && <div className="badge badge--muted">Out of stock</div>}
       </div>
