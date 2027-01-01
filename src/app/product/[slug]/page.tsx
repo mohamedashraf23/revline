@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AddToCart } from "@/components/AddToCart";
-import { PartArt } from "@/components/PartArt";
 import { ProductCard } from "@/components/ProductCard";
+import { ProductGallery } from "@/components/ProductGallery";
 import { ProductTabs } from "@/components/ProductTabs";
 import { Stars } from "@/components/Stars";
 import { ApiError, getProduct, getRelatedProducts, money } from "@/lib/api";
@@ -101,22 +101,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </div>
 
       <div className="product-layout">
-        <div>
-          <div className="gallery__main">
-            <PartArt sku={product.sku} category={product.category} className="gallery__svg" />
-          </div>
-          <div className="gallery__thumbs">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="gallery__thumb">
-                <PartArt
-                  sku={`${product.sku}-${n}`}
-                  category={product.category}
-                  className="gallery__svg"
-                />
-              </div>
-            ))}
-          </div>
-        </div>
+        <ProductGallery key={product.id} product={product} />
 
         <div>
           <div className="product__meta">

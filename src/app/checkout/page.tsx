@@ -100,7 +100,7 @@ export default function CheckoutPage() {
         },
       });
       await refresh(); // the API emptied the cart; sync the header badge
-      router.push(`/order/${order.order_number}`);
+      router.push(`/order/${order.id}`);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Could not place the order.");
       setSubmitting(false);

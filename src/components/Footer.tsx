@@ -13,6 +13,7 @@ export function Footer() {
         <Link href="/shop">Shipping</Link>
         <Link href="/shop">Returns</Link>
         <Link href="/shop">Contact</Link>
+        <Link href="/credits">Photo credits</Link>
       </div>
     </footer>
   );

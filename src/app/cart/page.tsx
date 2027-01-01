@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { useCart } from "@/components/CartProvider";
 import { FitBadge } from "@/components/FitBadge";
-import { PartArt } from "@/components/PartArt";
+import { PartImage } from "@/components/PartImage";
 import { money } from "@/lib/api";
 
 export default function CartPage() {
@@ -71,7 +71,13 @@ export default function CartPage() {
             {items.map((item) => (
               <div key={item.product_id} className="cart-line">
                 <div className="cart-line__art">
-                  <PartArt sku={item.sku} category={item.category} className="cart-line__svg" />
+                  <PartImage
+                    src={item.image}
+                    name={item.name}
+                    sku={item.sku}
+                    category={item.category}
+                    className="cart-line__svg"
+                  />
                 </div>
                 <div className="cart-line__info">
                   <div className="cart-line__name">

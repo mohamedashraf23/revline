@@ -8,17 +8,22 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "auth:make-admin": "node --env-file-if-exists=.env.local scripts/make-admin.mjs",
+    "auth:test-email": "node --env-file-if-exists=.env.local scripts/test-email.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
+    "better-auth": "^1.7.31",
     "next": "^15.5.22",
+    "nodemailer": "^11.1.0",
     "react": "19.0.0",
     "react-dom": "19.0.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
     "@types/node": "22.10.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "19.0.7",
     "@types/react-dom": "19.0.3",
     "typescript": "5.7.3"

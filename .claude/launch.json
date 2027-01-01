@@ -3,17 +3,15 @@
   "configurations": [
     {
       "name": "api",
-      "comment": "runtimeExecutable resolves against cwd, so this path is relative to backend/, not the repo root.",
-      "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--reload", "--port", "8000"],
-      "cwd": "backend",
+      "comment": "The API lives in its own repository, in C:/Users/USER/revline-backend, outside OneDrive.",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d C:\\Users\\USER\\revline-backend && .venv\\Scripts\\python.exe -m uvicorn app.main:app --port 8000"],
       "port": 8000
     },
     {
       "name": "web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
-      "cwd": "frontend",
       "port": 3000
     }
   ]

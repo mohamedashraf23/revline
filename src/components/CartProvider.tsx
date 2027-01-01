@@ -61,12 +61,13 @@ const CartContext = createContext<CartContextValue | null>(null);
  * fitment and stock rules stay in one place (the Python API) and survive reloads.
  */
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { authVersion, loading: authLoading } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.id ?? null;
   const [cart, setCart] = useState<Cart | null>(null);
   const [garage, setGarage] = useState<GarageVehicle[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const lastAuthVersion = useRef(-1);
+  const loadedFor = useRef<string | null | undefined>(undefined);
 
   const ensureCart = useCallback(async (): Promise<Cart> => {
     let storedId: string | null = null;
@@ -76,14 +77,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       /* ignore */
     }
 
+    if (userId) {
+      // The account has one cart on every device; a guest cart merges into it.
+      const claimed = await api.claimCart(storedId ?? undefined);
+      persistCartId(claimed.id);
+      return claimed;
+    }
+
     if (storedId) {
       try {
         const existing = await api.getCart(storedId);
+        // Signed out since this cart was claimed: leave it with the account.
+        if (existing.user_id) throw new api.ApiError("Cart belongs to an account", 403);
         persistCartId(existing.id); // refresh the cookie's TTL
         return existing;
       } catch (err) {
-        // A stale id (server wiped, cart expired) or a cart now owned by
-        // another account should not strand the shopper — start a new one.
+        // A stale id (server wiped, cart expired) or a cart that belongs to an
+        // account should not strand the shopper — start a new one.
         if (!(err instanceof api.ApiError) || ![403, 404].includes(err.status)) throw err;
         forgetCartId();
       }
@@ -92,7 +102,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const created = await api.createCart();
     persistCartId(created.id);
     return created;
-  }, []);
+  }, [userId]);
 
   const loadGarage = useCallback(async (cartId: string) => {
     try {
@@ -104,8 +114,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   // Load once, then again whenever the signed-in identity changes.
   useEffect(() => {
-    if (authLoading || lastAuthVersion.current === authVersion) return;
-    lastAuthVersion.current = authVersion;
+    if (authLoading || loadedFor.current === userId) return;
+    loadedFor.current = userId;
 
     setLoading(true);
     ensureCart()
@@ -115,7 +125,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Cart unavailable"))
       .finally(() => setLoading(false));
-  }, [authLoading, authVersion, ensureCart, loadGarage]);
+  }, [authLoading, userId, ensureCart, loadGarage]);
 
   const run = useCallback(
     async (action: (cartId: string) => Promise<Cart>, reloadGarage = false) => {

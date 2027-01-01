@@ -15,6 +15,7 @@ export interface Category {
   shape: CategoryShape;
   blurb: string;
   product_count: number;
+  featured: boolean;
 }
 
 export interface ProductSummary {
@@ -32,13 +33,28 @@ export interface ProductSummary {
   review_count: number;
   in_stock: boolean;
   fits_vehicle: FitStatus | null;
+  image: string | null;
+  tags: string[];
+  featured: boolean;
+}
+
+export interface ReviewReply {
+  id: number;
+  author: string;
+  is_seller: boolean;
+  body: string;
+  created_at: string;
 }
 
 export interface Review {
+  id: number;
   author: string;
   rating: number;
   body: string;
   vehicle_label: string | null;
+  verified_purchase: boolean;
+  created_at: string | null;
+  replies: ReviewReply[];
 }
 
 export interface FitmentRange {
@@ -58,6 +74,8 @@ export interface ProductDetail extends ProductSummary {
   fitment_note: string;
   fitment_ranges: FitmentRange[];
   reviews: Review[];
+  images: string[];
+  store_name: string | null;
 }
 
 export interface FacetValue {
@@ -138,14 +156,8 @@ export interface User {
   id: string;
   email: string;
   full_name: string;
-  created_at: string;
-}
-
-export interface AuthToken {
-  access_token: string;
-  token_type: string;
-  expires_in: number;
-  user: User;
+  role: string;
+  image: string | null;
 }
 
 /* ----------------------------------------------------------------- cart */
@@ -156,6 +168,7 @@ export interface CartItem {
   slug: string;
   name: string;
   category: string;
+  image: string | null;
   unit_price: number;
   quantity: number;
   line_total: number;
@@ -182,7 +195,18 @@ export interface Cart {
 
 /* --------------------------------------------------------------- orders */
 
+export type OrderStatus = "pending" | "processing" | "shipped" | "delivered";
+
+export interface OrderEvent {
+  status: OrderStatus;
+  message: string;
+  tracking_number: string | null;
+  created_at: string;
+}
+
 export interface OrderItem {
+  status: OrderStatus;
+  tracking_number: string | null;
   product_id: string;
   product_name: string;
   product_sku: string;
@@ -197,6 +221,12 @@ export interface Order {
   created_at: string;
   email: string | null;
   full_name: string;
+  address: string;
+  city: string;
+  state: string;
+  postal_code: string;
+  status: OrderStatus;
+  payment_method: "card" | "cash_on_delivery";
   card_last4: string;
   vehicle_label: string | null;
   subtotal: number;
@@ -204,9 +234,12 @@ export interface Order {
   tax: number;
   total: number;
   items: OrderItem[];
+  events: OrderEvent[];
 }
 
 export interface OrderSummary {
+  id: string;
+  status: OrderStatus;
   order_number: number;
   created_at: string;
   total: number;
